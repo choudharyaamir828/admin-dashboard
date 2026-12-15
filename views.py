@@ -6,10 +6,13 @@ from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from apps.about.models import Profile
 from apps.contact.notifications import notify_owner
+from apps.contact.credentials import get_key
+from .email_settings import email_settings
 from apps.projects.models import ProjectImage, TechStack
 from apps.skills.models import Skill
 from .forms import CategoryForm, ImageForm, ProfileForm, ProjectForm, SkillForm, TechnologyForm
@@ -23,9 +26,11 @@ SECTIONS = {
     "categories": ("Categories", "Layers", CategoryForm),
     "gallery": ("Gallery", "Image", ImageForm),
     "technologies": ("Technologies", "Boxes", TechnologyForm),
+    "email": ("Email settings", "Settings2", None),
 }
 
 
+@sensitive_post_parameters("api_key", "password")
 @never_cache
 @user_passes_test(lambda user: user.is_active and user.is_staff and user.is_superuser,
                   login_url="studio:login")
@@ -50,6 +55,8 @@ def dashboard(request, section="overview", action=None, pk=None):
                navigation=list(SECTIONS.items())[:5], local=settings.DEBUG,
                site=config("PORTFOLIO_URL", default="http://localhost:5173" if settings.DEBUG
                            else "https://aamir-choudhary-portfolio.vercel.app"))
+    if section == "email" and action is None:
+        return email_settings(request, ctx)
     if section == "overview" and action is None:
         ctx.update(projects=projects.order_by("-updated_at")[:5], categories=categories,
                    recent=inbox[:4], project_count=projects.count(), skill_count=skills.count(),
@@ -95,7 +102,7 @@ def dashboard(request, section="overview", action=None, pk=None):
             return redirect("studio:section", section)
         return render(request, "studio/delete.html", {**ctx, "blocked": blocked})
     if section == "inbox":
-        ctx["resend_configured"] = bool(settings.RESEND_API_KEY)
+        ctx["resend_configured"] = bool(get_key(profile.pk))
         if request.method == "POST" and request.POST.get("action") == "notify":
             if obj.recipient_email != profile.email:
                 messages.error(request, "The saved recipient differs from your profile email.")

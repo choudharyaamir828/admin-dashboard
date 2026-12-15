@@ -119,3 +119,58 @@ class StudioTests(TestCase):
         msg.save()
         self.client.post(url, {"action": "notify"})
         notify.assert_called_once()
+
+    @override_settings(RESEND_API_KEY="")
+    def test_key_management(self):
+        from apps.contact.credentials import get_key
+        from apps.contact.models import NotificationSettings
+
+        path = "/dashboard/email/"
+        first = "re_" + "x" * 32
+        second = "re_" + "y" * 32
+        payload = {"api_key": first, "action": "save", "password": "incorrect"}
+        self.assertRedirects(Client().get(path), "/dashboard/login/?next=/dashboard/email/")
+        self.assertNotContains(self.client.post(path, payload), first)
+        self.assertFalse(NotificationSettings.objects.exists())
+        payload["password"] = "test-only"
+        self.assertRedirects(self.client.post(path, payload), path)
+        self.assertNotIn(first, NotificationSettings.objects.get().encrypted_key)
+        self.assertNotContains(self.client.get(path), first)
+        self.assertEqual(get_key(self.profile.pk), first)
+        self.assertFalse(get_key(self.other.pk))
+        with override_settings(SECRET_KEY="changed-secret"):
+            self.assertFalse(get_key(self.profile.pk))
+        self.assertRedirects(self.client.post(path, {**payload, "api_key": second}), path)
+        self.assertEqual(get_key(self.profile.pk), second)
+        self.client.post(path, {"action": "remove", "password": "wrong"})
+        self.assertEqual(get_key(self.profile.pk), second)
+        self.assertRedirects(self.client.post(path, {"action": "remove", "password": "test-only"}), path)
+        self.assertFalse(get_key(self.profile.pk))
+
+    @override_settings(RESEND_API_KEY="")
+    @patch("apps.contact.notifications.HTTPSConnection")
+    def test_saved_key_used_for_test_and_contact(self, connect):
+        from django.core.cache import cache
+        from apps.contact.credentials import set_key
+        cache.clear()
+        self.addCleanup(cache.clear)
+        key = "re_" + "z" * 32
+        set_key(self.profile, key)
+        self.profile.email = "owner@example.org"
+        self.profile.save()
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'{"id":"sample"}'
+        self.client.post("/dashboard/email/", {"action": "test", "to": "other@example.org"})
+        self.client.post("/dashboard/email/", {"action": "test"})
+        self.assertEqual(connect.call_count, 1)
+        self.assertEqual(ContactMessage.objects.count(), 0)
+        result = self.client.post("/api/v1/contact/?username=aamir-khan", {
+            "name": "Visitor", "email": "visitor@example.org", "subject": "Test", "message": "Hi",
+        })
+        self.assertTrue(result.json()["data"]["email_sent"])
+        self.assertNotContains(result, key, status_code=201)
+        self.assertEqual(connect.call_count, 2)
+        for call in connect.return_value.request.call_args_list:
+            self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer " + key)
+            self.assertIn(b'owner@example.org', call.kwargs["body"])

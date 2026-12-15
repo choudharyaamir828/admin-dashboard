@@ -1,0 +1,26 @@
+{% extends "studio/base.html" %}
+{% block content %}
+<div class="heading"><div><h1>Email settings</h1><p>Manage Resend notifications for {{ profile.full_name }}.</p></div>
+<a class="btn" href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">Resend API keys <svg><use href="#ArrowUpRight"/></svg></a></div>
+<div class="split">
+<section class="editor">
+<h2><svg><use href="#LockKeyhole"/></svg>{% if has_saved %}Replace API key{% else %}Add API key{% endif %}</h2>
+<p>Use a sending-only key. Saved keys are encrypted and never displayed.</p>
+{% if sqlite and not local %}<p class="storage-warning">This service uses SQLite. Without persistent storage, a restart or deployment can reset your key and messages.</p>{% endif %}
+<form method="post" class="key-form">{% csrf_token %}
+<div class="field"><label for="id_api_key">Resend API key</label>{{ form.api_key }}{{ form.api_key.errors }}</div>
+<div class="field"><label for="id_password">Confirm your admin password</label>{{ form.password }}{{ form.password.errors }}</div>
+<div class="actions">
+{% if has_saved %}<button class="danger" name="action" value="remove" formnovalidate>Remove key</button>{% endif %}
+<button class="primary" name="action" value="save"><svg><use href="#Check"/></svg>Save key</button></div>
+{% if fallback and has_saved %}<p>Removing this key restores the server key.</p>{% endif %}
+</form>
+</section>
+<section class="editor">
+<h2>Notifications <span class="pill">{% if ready %}{% if has_saved %}Key saved{% else %}Server key{% endif %}{% elif has_saved %}Replace key{% else %}No key{% endif %}</span></h2>
+<p>From<br><strong>{{ sender }}</strong></p>
+<p>To<br><strong>{{ profile.email }}</strong></p>
+{% if 'resend.dev' in sender %}<p>The test sender can only email the address used for your Resend account. Other recipients require a verified sending domain.</p>{% endif %}
+{% if ready %}<form method="post" class="actions">{% csrf_token %}<button name="action" value="test"><svg><use href="#Send"/></svg>Send test email</button></form>{% endif %}
+</section></div>
+{% endblock %}

@@ -20,9 +20,16 @@ for user accounts or to create a profile.
   persistent database and media storage before relying on production edits.
   Never publish local SQLite databases, uploads, credentials or environment files.
 
-No schema changes or separate Node server are needed. Run
+Run `python manage.py migrate` for the backend notification settings table. Run
 `python manage.py test admin_dashboard` for the isolated tests and run
 `python manage.py collectstatic --noinput` as part of the production build.
+
+## Email settings
+
+Use `/dashboard/email/` to add or replace the encrypted Resend key for the
+active profile. Confirm your Django password and send a test to the profile
+email. Removing the dashboard key restores any server-wide setting. Revoke
+the key separately in Resend. The sender domain is controlled by the server.
 
 ## Backend integration
 

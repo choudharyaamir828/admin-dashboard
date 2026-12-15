@@ -5,7 +5,7 @@
 {% if obj.email_sent %}
 <p>Email notification accepted by provider.</p>
 {% elif not resend_configured %}
-<p>Saved in inbox. Set RESEND_API_KEY on the backend to enable notifications.</p>
+<p>Saved in inbox. Add a key in <a href="{% url 'studio:section' 'email' %}"><u>Email settings</u></a> to enable notifications.</p>
 {% else %}
 <p>Notification unconfirmed. Check Resend logs before retrying.</p>
 <form method="post">{% csrf_token %}<button name="action" value="notify">Send notification to my inbox</button></form>
