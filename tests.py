@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from io import BytesIO
 from tempfile import TemporaryDirectory
 
@@ -100,3 +101,21 @@ class StudioTests(TestCase):
             }), "/dashboard/profile/")
             self.profile.refresh_from_db()
             self.assertFalse(self.profile.profile_image)
+
+    @override_settings(RESEND_API_KEY="test-only")
+    @patch("admin_dashboard.views.notify_owner")
+    def test_notification_retry(self, notify):
+        self.profile.email = "owner@example.org"
+        self.profile.save()
+        msg = ContactMessage.objects.create(profile=self.profile, recipient_email=self.profile.email)
+        url = f"/dashboard/inbox/{msg.pk}/"
+        self.assertContains(self.client.get(url), "Send notification")
+        notify.assert_not_called()
+        self.assertRedirects(self.client.post(url, {"action": "notify"}), url)
+        notify.assert_called_once_with(msg)
+        msg.refresh_from_db()
+        self.assertFalse(msg.is_read)
+        msg.recipient_email = "old@example.org"
+        msg.save()
+        self.client.post(url, {"action": "notify"})
+        notify.assert_called_once()

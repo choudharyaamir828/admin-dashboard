@@ -9,6 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from apps.about.models import Profile
+from apps.contact.notifications import notify_owner
 from apps.projects.models import ProjectImage, TechStack
 from apps.skills.models import Skill
 from .forms import CategoryForm, ImageForm, ProfileForm, ProjectForm, SkillForm, TechnologyForm
@@ -94,6 +95,15 @@ def dashboard(request, section="overview", action=None, pk=None):
             return redirect("studio:section", section)
         return render(request, "studio/delete.html", {**ctx, "blocked": blocked})
     if section == "inbox":
+        ctx["resend_configured"] = bool(settings.RESEND_API_KEY)
+        if request.method == "POST" and request.POST.get("action") == "notify":
+            if obj.recipient_email != profile.email:
+                messages.error(request, "The saved recipient differs from your profile email.")
+            elif notify_owner(obj):
+                messages.success(request, "Notification accepted by the email provider.")
+            else:
+                messages.error(request, "Notification not confirmed. Check Resend settings and logs.")
+            return redirect("studio:edit", section, pk)
         if request.method == "POST":
             obj.is_read = not obj.is_read
             obj.save(update_fields=["is_read", "updated_at"])

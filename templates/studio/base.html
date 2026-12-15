@@ -36,7 +36,7 @@
 <a class="btn" href="{{ site }}" target="_blank" rel="noopener">View portfolio<svg><use href="#ArrowUpRight"/></svg></a>
 </header>
 <main>
-{% for notice in messages %}<div class="notice" role="status"><svg><use href="#Check"/></svg>{{ notice }}</div>{% endfor %}
+{% for notice in messages %}<div class="notice{% if notice.tags == 'error' %} danger{% endif %}" role="status"><svg><use href="#{% if notice.tags == 'error' %}CircleAlert{% else %}Check{% endif %}"/></svg>{{ notice }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </main></div>
 {% endblock %}
