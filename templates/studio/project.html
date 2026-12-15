@@ -1,0 +1,4 @@
+<a class="row" href="{% url 'studio:edit' 'projects' item.pk %}">
+{% if item.featured_image %}<img class="thumb" src="{{ item.featured_image.url }}" alt="">{% else %}<i class="cover {% if forloop.counter0|divisibleby:3 %}purple{% elif forloop.counter|divisibleby:3 %}sunset{% else %}ocean{% endif %}"><svg><use href="#{% if forloop.counter0|divisibleby:3 %}Braces{% elif forloop.counter|divisibleby:3 %}Layers{% else %}Zap{% endif %}"/></svg></i>{% endif %}
+<div class="grow"><strong>{{ item.title }}</strong><em>{% for tech in item.tech_stack.all|slice:":3" %}{{ tech.name }}{% if not forloop.last %} · {% endif %}{% empty %}{{ item.short_description|truncatechars:45 }}{% endfor %}</em></div>
+{% if item.is_featured %}<span class="pill gold"><svg><use href="#Star"/></svg>Featured</span>{% endif %}<svg><use href="#Pencil"/></svg></a>

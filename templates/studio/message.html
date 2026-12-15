@@ -1,0 +1,7 @@
+{% extends "studio/base.html" %}
+{% block content %}
+<div class="heading"><a class="btn" href="{% url 'studio:section' 'inbox' %}"><svg><use href="#ArrowLeft"/></svg>Inbox</a><a class="btn danger" href="{% url 'studio:delete' section obj.pk %}">Delete</a></div>
+<section class="editor"><h1>{{ obj.subject }}</h1><p>{{ obj.name }} · {{ obj.email }} · {{ obj.created_at|date:"M j, Y H:i" }} UTC</p>
+<article>{{ obj.message|linebreaksbr }}</article>
+<form class="actions" method="post">{% csrf_token %}<button>Mark as {% if obj.is_read %}unread{% else %}read{% endif %}</button><a class="btn primary" href="mailto:{{ obj.email|urlencode }}?subject=Re%3A%20{{ obj.subject|urlencode }}">Reply by email</a></form></section>
+{% endblock %}

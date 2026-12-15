@@ -1,0 +1,102 @@
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.auth import get_user_model
+from django.test import TestCase, Client, override_settings
+from django.conf import settings
+
+from apps.about.models import Profile
+from apps.projects.models import Project
+from apps.contact.models import ContactMessage
+from apps.skills.models import Skill
+
+
+@override_settings(STORAGES={**settings.STORAGES, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}})
+class StudioTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser("owner", password="test-only")
+        cls.profile = Profile.objects.create(username="aamir-khan", full_name="Test Owner")
+        cls.other = Profile.objects.create(username="other", full_name="Other")
+        cls.category = cls.profile.skill_categories.create(name="Backend")
+        cls.other_project = cls.other.projects.create(title="Another project")
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_access(self):
+        anonymous = Client()
+        self.assertRedirects(anonymous.get("/dashboard/"), "/dashboard/login/?next=/dashboard/")
+        staff = get_user_model().objects.create_user("staff", is_staff=True)
+        anonymous.force_login(staff)
+        self.assertEqual(anonymous.get("/dashboard/inbox/").status_code, 302)
+        self.assertEqual(self.client.get(f"/dashboard/projects/{self.other_project.pk}/").status_code, 404)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+        self.assertEqual(csrf_client.post("/dashboard/skills/new/", {}).status_code, 403)
+
+    def test_pages(self):
+        for section in ("profile", "projects", "skills", "categories", "inbox", "gallery", "technologies"):
+            with self.subTest(section=section):
+                url = f"/dashboard/{section}/"
+                self.assertEqual(self.client.get(url).status_code, 200)
+                if section not in ("profile", "inbox"):
+                    self.assertEqual(self.client.get(url + "new/").status_code, 200)
+        self.assertContains(self.client.get("/dashboard/"), "Test Owner")
+
+    def test_skills(self):
+        data = {"category": self.category.pk, "name": "Python", "proficiency": 99}
+        url = "/dashboard/skills/"
+        self.assertEqual(self.client.post(url + "new/", {**data, "proficiency": 105}).status_code, 200)
+        self.assertFalse(Skill.objects.exists())
+        self.assertRedirects(self.client.post(url + "new/", data), url)
+        skill = Skill.objects.get()
+        self.client.post(f"/dashboard/categories/{self.category.pk}/delete/")
+        self.assertTrue(Skill.objects.exists())
+        self.client.post(f"{url}{skill.pk}/", {**data, "proficiency": 80})
+        skill.refresh_from_db()
+        self.assertEqual(skill.proficiency, 80)
+        self.client.post(f"{url}{skill.pk}/delete/")
+        self.assertFalse(Skill.objects.exists())
+
+    def test_project_profile_and_inbox(self):
+        self.assertRedirects(self.client.post("/dashboard/profile/", {
+            "full_name": "Edited", "title": "Developer", "bio": "Bio",
+            "username": "other", "email": "test@example.org",
+        }), "/dashboard/profile/")
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.username, "aamir-khan")
+        self.assertEqual(self.profile.full_name, "Edited")
+        data = {"title": "Project A", "description": "Test", "short_description": "Test",
+                "order": 2, "is_featured": "on", "owner": self.other.pk}
+        self.assertRedirects(self.client.post("/dashboard/projects/new/", data), "/dashboard/projects/")
+        project = Project.objects.get(title="Project A")
+        self.assertEqual(project.owner, self.profile)
+        self.assertTrue(project.is_featured)
+        message = ContactMessage.objects.create(profile=self.profile, name="Tester", subject="Hello")
+        self.assertContains(self.client.get("/dashboard/"), "Hello")
+        self.assertRedirects(self.client.post(f"/dashboard/inbox/{message.pk}/"), "/dashboard/inbox/")
+        message.refresh_from_db()
+        self.assertTrue(message.is_read)
+
+    def test_uploads(self):
+        profile_data = {"full_name": "Owner", "title": "Dev",
+                        "email": "owner@example.org", "bio": "Test"}
+        with TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            invalid = SimpleUploadedFile("invalid.pdf", b"invalid")
+            result = self.client.post("/dashboard/profile/", {**profile_data, "resume": invalid})
+            self.assertContains(result, "Upload a PDF resume.")
+            image = BytesIO()
+            Image.new("RGB", (3, 3)).save(image, format="PNG")
+            data = {**profile_data, "profile_image": SimpleUploadedFile("test.png", image.getvalue())}
+            self.assertRedirects(self.client.post("/dashboard/profile/", data), "/dashboard/profile/")
+            self.profile.refresh_from_db()
+            self.assertTrue(self.profile.profile_image.name.endswith(".png"))
+            self.assertContains(self.client.get("/dashboard/"), self.profile.profile_image.url)
+            self.assertRedirects(self.client.post("/dashboard/profile/", {
+                **profile_data, "profile_image-clear": "on",
+            }), "/dashboard/profile/")
+            self.profile.refresh_from_db()
+            self.assertFalse(self.profile.profile_image)

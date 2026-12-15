@@ -1,0 +1,19 @@
+{% extends "studio/base.html" %}
+{% block content %}
+<div class="heading"><h1>{{ title }}</h1>{% if section != 'inbox' %}<a class="btn primary" href="{% url 'studio:new' section %}"><svg><use href="#Plus"/></svg>Add {{ singular|lower }}</a>{% endif %}</div>
+<section>
+<form class="search" method="get"><input type="search" name="q" placeholder="Search {{ title|lower }}" aria-label="Search {{ title }}" value="{{ q }}">{% if section == 'inbox' %}<label><input type="checkbox" name="unread" value="1" {% if request.GET.unread %}checked{% endif %}>Unread only</label>{% endif %}<button aria-label="Search"><svg><use href="#Search"/></svg></button>{% if q or request.GET.unread %}<a href="{% url 'studio:section' section %}">Clear</a>{% endif %}</form>
+{% for item in items %}
+{% if section == 'projects' %}{% include "studio/project.html" %}
+{% elif section == 'inbox' %}{% include "studio/mailrow.html" %}
+{% else %}
+<a class="row" href="{% url 'studio:edit' section item.pk %}">
+{% if item.image %}<img class="thumb" alt="" src="{{ item.image.url }}">{% else %}<i><svg><use href="#{{ icon }}"/></svg></i>{% endif %}
+<div class="grow"><strong>{{ item.name|default:item }}</strong>
+{% if section == 'skills' %}<em>{{ item.category.name }}</em>{% elif section == 'gallery' %}<em>{{ item.project.title }}</em>{% elif section == 'technologies' %}<em>{{ item.get_category_display }}</em>{% endif %}</div>
+{% if section == 'skills' %}<div class="track"><span style="width:{{ item.proficiency }}%"></span></div><strong>{{ item.proficiency }}%</strong>{% elif section == 'categories' %}<span class="pill">{{ item.total }} skills</span>{% endif %}
+<svg><use href="#Pencil"/></svg></a>
+{% endif %}
+{% empty %}<p class="empty">No {{ title|lower }} found.</p>{% endfor %}
+</section>
+{% endblock %}

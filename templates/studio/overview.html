@@ -1,0 +1,25 @@
+{% extends "studio/base.html" %}
+{% block content %}
+<div class="heading"><div><h1>Overview</h1><p>Welcome back, {{ profile.full_name }}. Here’s your portfolio at a glance.</p></div>
+<a class="btn primary" href="{% url 'studio:new' 'projects' %}"><svg><use href="#Plus"/></svg>Add project</a></div>
+<div class="metrics">
+<a href="{% url 'studio:section' 'projects' %}"><i><svg><use href="#FolderKanban"/></svg></i><div>Projects<b>{{ project_count }}</b></div></a>
+<a href="{% url 'studio:section' 'projects' %}"><i class="gold"><svg><use href="#Star"/></svg></i><div>Featured<b>{{ featured }}</b></div></a>
+<a href="{% url 'studio:section' 'skills' %}"><i class="teal"><svg><use href="#CodeXml"/></svg></i><div>Skills<b>{{ skill_count }}</b></div></a>
+<a href="{% url 'studio:section' 'inbox' %}?unread=1"><i class="blue"><svg><use href="#Mail"/></svg></i><div>Unread messages<b>{{ unread }}</b></div></a>
+</div>
+<div class="split">
+<section><div class="bar"><h2>Recent projects</h2><a href="{% url 'studio:section' 'projects' %}">View all <svg><use href="#ArrowRight"/></svg></a></div>
+{% for item in projects %}{% include "studio/project.html" %}{% empty %}<p class="empty">No projects yet.</p>{% endfor %}
+</section>
+<section class="distribution"><div class="bar"><h2>Skills by category</h2><a href="{% url 'studio:section' 'skills' %}">Manage <svg><use href="#ArrowRight"/></svg></a></div>
+<div class="chart">
+{% for cat in categories %}<a href="{% url 'studio:edit' 'categories' cat.pk %}"><div>{{ cat.name }}<strong>{{ cat.total }}</strong></div>
+<div class="track"><span style="width:{% widthratio cat.total skill_count 100 %}%"></span></div></a>
+{% empty %}<p>No categories yet.</p>{% endfor %}
+</div></section>
+</div>
+<section><div class="bar"><h2>Latest messages <span class="pill">{{ inbox_count }}</span></h2><a href="{% url 'studio:section' 'inbox' %}">Open inbox <svg><use href="#ArrowRight"/></svg></a></div>
+{% for item in recent %}{% include "studio/mailrow.html" %}{% empty %}<p class="empty">New contact messages will appear here.</p>{% endfor %}
+</section>
+{% endblock %}

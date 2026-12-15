@@ -1,0 +1,12 @@
+{% extends "studio/base.html" %}
+{% block shell %}
+<main class="login"><section>
+<div class="brand"><i><svg><use href="#Layers"/></svg></i>Portfolio Studio</div>
+<h1>Welcome back</h1><p>Sign in with your Django superuser account.</p>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<label for="id_username">Username</label>{{ form.username }}{{ form.username.errors }}
+<label for="id_password">Password</label><div class="password">{{ form.password }}<button type="button" class="plain" id="reveal" aria-label="Show password"><svg><use href="#Eye"/></svg></button></div>{{ form.password.errors }}
+<input type="hidden" name="next" value="{{ next }}">
+<button class="primary">Sign in <svg><use href="#ArrowRight"/></svg></button></form>
+</section></main>
+{% endblock %}

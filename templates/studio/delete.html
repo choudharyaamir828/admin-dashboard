@@ -1,0 +1,6 @@
+{% extends "studio/base.html" %}
+{% block content %}
+<section class="editor"><h1>Delete {{ singular|lower }}?</h1><p>{{ obj }}</p>
+{% if blocked %}<p>Move or remove linked items first.</p>{% else %}<p>This action cannot be undone.{% if section == "projects" %} The project gallery will also be deleted.{% endif %}</p>{% endif %}
+<form class="actions" method="post">{% csrf_token %}<a class="btn" href="{% url 'studio:section' section %}">Cancel</a>{% if not blocked %}<button class="danger">Confirm delete</button>{% endif %}</form></section>
+{% endblock %}

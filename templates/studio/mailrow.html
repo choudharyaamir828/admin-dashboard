@@ -1,0 +1,1 @@
+<a class="row mail" href="{% url 'studio:edit' 'inbox' item.pk %}"><i>{{ item.name|first|upper }}</i><div class="grow"><strong>{{ item.name }}{% if not item.is_read %} <span class="pill">New</span>{% endif %}</strong><em>{{ item.subject }}</em></div><time>{{ item.created_at|date:"M j, Y" }}</time><svg><use href="#ChevronRight"/></svg></a>

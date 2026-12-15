@@ -1,0 +1,43 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title|default:"Sign in" }} · Portfolio Studio</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('studio-theme')||'light'}catch{}</script>
+<link rel="stylesheet" href="{% static 'studio/ui.css' %}">
+<script defer src="{% static 'studio/ui.js' %}"></script>
+</head>
+<body>
+{% include "studio/icons.html" %}
+{% block shell %}
+<button id="shade" aria-label="Close navigation"></button>
+<aside id="sidebar">
+<a class="brand" href="{% url 'studio:home' %}"><i><svg><use href="#Layers"/></svg></i>Portfolio Studio</a>
+<small>Workspace</small>
+<nav>
+{% for key,entry in navigation %}
+<a href="{% url 'studio:section' key %}" {% if section == key %}aria-current="page"{% endif %}><svg><use href="#{{ entry.1 }}"/></svg>{{ entry.0 }}{% if key == 'inbox' and unread %}<b class="counter">{{ unread }}</b>{% endif %}</a>
+{% endfor %}
+</nav>
+<small>Library</small>
+<nav>{% for key,name,symbol in library %}<a href="{% url 'studio:section' key %}" {% if section == key %}aria-current="page"{% endif %}><svg><use href="#{{ symbol }}"/></svg>{{ name }}</a>{% endfor %}</nav>
+<div class="foot">
+<a class="identity" href="{% url 'studio:section' 'profile' %}">{% if profile.profile_image %}<img src="{{ profile.profile_image.url }}" alt="">{% else %}<i>{{ profile.full_name|first }}</i>{% endif %}<div><strong>{{ profile.full_name }}</strong><em>Administrator</em></div><svg><use href="#Settings2"/></svg></a>
+<form method="post" action="{% url 'studio:logout' %}">{% csrf_token %}<button class="plain"><svg><use href="#LogOut"/></svg>Sign out</button></form>
+</div>
+</aside>
+<div class="page">
+<header>
+<button class="plain" id="menu" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><svg><use href="#Menu"/></svg></button>
+<span class="crumb">Workspace <svg><use href="#ChevronRight"/></svg></span><strong>{{ title }}</strong>
+<div class="grow"></div>
+{% if local %}<span class="local">Local</span>{% endif %}
+<button class="plain" id="theme" aria-label="Switch color theme"><svg><use href="#Moon"/></svg></button>
+<a class="btn" href="{{ site }}" target="_blank" rel="noopener">View portfolio<svg><use href="#ArrowUpRight"/></svg></a>
+</header>
+<main>
+{% for notice in messages %}<div class="notice" role="status"><svg><use href="#Check"/></svg>{{ notice }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main></div>
+{% endblock %}
+</body></html>

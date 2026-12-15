@@ -1,0 +1,17 @@
+{% extends "studio/base.html" %}
+{% block content %}
+<div class="heading"><h1>{% if action == 'new' %}Add{% else %}Edit{% endif %} {{ singular|default:"profile"|lower }}</h1>
+{% if section != 'profile' and obj.pk %}<a class="btn danger" href="{% url 'studio:delete' section obj.pk %}"><svg><use href="#Trash2"/></svg>Delete</a>{% endif %}</div>
+<section class="editor">
+{% if section == "technologies" %}<p>Technologies are shared across all portfolios.</p>{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.non_field_errors }}
+<div class="fields">{% for field in form %}
+<div class="field {% if field.name in 'bio description short_description tech_stack profile_image resume featured_image image is_featured' %}wide{% endif %}">
+{% if field.name == 'is_featured' %}<label>{{ field }} {{ field.label }}</label>{% else %}
+<label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+{% if field.field.widget.input_type == 'file' and field.value and field.name != 'resume' %}<img class="preview" src="{{ field.value.url }}" alt="Current image">{% endif %}
+{{ field }}{% endif %}{{ field.errors }}</div>
+{% endfor %}</div>
+<div class="actions"><a class="btn" href="{% if section == 'profile' %}{% url 'studio:home' %}{% else %}{% url 'studio:section' section %}{% endif %}">Cancel</a><button class="primary"><svg><use href="#Check"/></svg>Save changes</button></div>
+</form></section>
+{% endblock %}
