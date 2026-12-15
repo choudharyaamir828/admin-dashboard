@@ -126,6 +126,7 @@ class StudioTests(TestCase):
         from apps.contact.models import NotificationSettings
 
         path = "/dashboard/email/"
+        self.assertContains(self.client.get(path), "Resend API key not set")
         first = "re_" + "x" * 32
         second = "re_" + "y" * 32
         payload = {"api_key": first, "action": "save", "password": "incorrect"}
@@ -135,11 +136,17 @@ class StudioTests(TestCase):
         payload["password"] = "test-only"
         self.assertRedirects(self.client.post(path, payload), path)
         self.assertNotIn(first, NotificationSettings.objects.get().encrypted_key)
-        self.assertNotContains(self.client.get(path), first)
+        page = self.client.get(path)
+        self.assertNotContains(page, first)
+        self.assertContains(page, "Resend API key set")
+        self.assertContains(page, "key-status configured")
         self.assertEqual(get_key(self.profile.pk), first)
         self.assertFalse(get_key(self.other.pk))
         with override_settings(SECRET_KEY="changed-secret"):
             self.assertFalse(get_key(self.profile.pk))
+            fresh = Client()
+            fresh.force_login(self.admin)
+            self.assertContains(fresh.get(path), "API key needs replacement")
         self.assertRedirects(self.client.post(path, {**payload, "api_key": second}), path)
         self.assertEqual(get_key(self.profile.pk), second)
         self.client.post(path, {"action": "remove", "password": "wrong"})

@@ -2,6 +2,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
+from django.db import DatabaseError
 from django.shortcuts import redirect, render
 from django.views.decorators.debug import sensitive_variables
 
@@ -24,6 +25,11 @@ class KeyForm(forms.Form):
 def email_settings(request, ctx):
     profile = ctx["profile"]
     saved = NotificationSettings.objects.filter(profile=profile)
+    try:
+        updated = saved.values_list("updated_at", flat=True).first()
+    except DatabaseError:
+        return render(request, "studio/email.html", {**ctx, "storage_unavailable": True})
+
     action = request.POST.get("action")
     form = KeyForm()
     if request.method == "POST":
@@ -49,7 +55,7 @@ def email_settings(request, ctx):
                 set_key(profile, form.cleaned_data["api_key"])
                 messages.success(request, "Key saved. Send a test email to verify it.")
                 return redirect("studio:section", "email")
-    ctx.update(form=form, has_saved=saved.exists(), ready=bool(get_key(profile.pk)),
+    ctx.update(form=form, has_saved=bool(updated), updated=updated, ready=bool(get_key(profile.pk)),
                fallback=bool(settings.RESEND_API_KEY), sender=settings.RESEND_FROM_EMAIL,
                sqlite=settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"))
     return render(request, "studio/email.html", ctx)
